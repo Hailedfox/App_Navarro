@@ -44,47 +44,46 @@ class ProductoController extends Controller
     }
 
     public function store(Request $request)
-    {
-        $request->validate([
-            'id_comercio' => 'required',
-            'nombre' => 'required|string|max:150',
-            'precio_original' => 'required|numeric',
-            'precio_descuento' => 'required|numeric',
-            'cantidad_disponible' => 'required|integer',
-            'fecha_caducidad' => 'required|date',
-            'foto' => 'nullable|image|mimes:jpg,jpeg,png|max:2048'
-        ]);
+{
+    $request->validate([
+        'id_comercio' => 'required',
+        'nombre' => 'required|string|max:150',
+        'precio_original' => 'required|numeric',
+        'precio_descuento' => 'required|numeric',
+        'cantidad_disponible' => 'required|integer',
+        'fecha_caducidad' => 'required|date',
+        'foto' => 'nullable|image|mimes:jpg,jpeg,png|max:2048'
+    ]);
 
-        // Usamos Http directo para enviar la foto correctamente a la API
-        $http = \Illuminate\Support\Facades\Http::withToken(session('api_token'))->acceptJson();
+    // Preparamos todos los datos
+    $data = [
+        'id_comercio' => $request->id_comercio,
+        'nombre' => $request->nombre,
+        'descripcion' => $request->descripcion,
+        'precio_original' => $request->precio_original,
+        'precio_descuento' => $request->precio_descuento,
+        'cantidad_disponible' => $request->cantidad_disponible,
+        'fecha_caducidad' => $request->fecha_caducidad,
+        'hora_recogida_inicio' => $request->hora_recogida_inicio,
+        'hora_recogida_fin' => $request->hora_recogida_fin,
+        'activo' => $request->has('activo') ? 1 : 0,
+    ];
 
-        if ($request->hasFile('foto')) {
-            $foto = $request->file('foto');
-            $http = $http->attach(
-                'foto', 
-                file_get_contents($foto->getPathname()), 
-                $foto->getClientOriginalName()
-            );
-        }
+    $http = \Illuminate\Support\Facades\Http::withToken(session('api_token'))->asMultipart();
 
-        $response = $http->post('http://127.0.0.1:8000/api/productos', [
-            'id_comercio' => $request->id_comercio,
-            'nombre' => $request->nombre,
-            'descripcion' => $request->descripcion,
-            'precio_original' => $request->precio_original,
-            'precio_descuento' => $request->precio_descuento,
-            'cantidad_disponible' => $request->cantidad_disponible,
-            'fecha_caducidad' => $request->fecha_caducidad,
-            'activo' => $request->has('activo') ? 1 : 0,
-        ]);
-
-        if ($response->successful()) {
-            return redirect()->route('productos.index')->with('success', 'Producto guardado correctamente');
-        }
-
-        return back()->with('error', 'Error al guardar en la API: ' . $response->json('mensaje'))->withInput();
+    if ($request->hasFile('foto')) {
+        $foto = $request->file('foto');
+        $http = $http->attach('foto', file_get_contents($foto->getPathname()), $foto->getClientOriginalName());
     }
 
+    $response = $http->post('http://127.0.0.1:8000/api/productos', $data);
+
+    if ($response->successful()) {
+        return redirect()->route('productos.index')->with('success', 'Producto guardado correctamente');
+    }
+
+    return back()->with('error', 'Error en la API: ' . $response->body())->withInput();
+}
     public function edit($id)
     {
         $resProducto = $this->proxy->get("productos/{$id}");
