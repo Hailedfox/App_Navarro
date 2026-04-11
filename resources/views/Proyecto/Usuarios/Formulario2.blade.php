@@ -30,6 +30,7 @@
             {{ isset($usuario) ? 'Editar Usuario' : 'Registrar Nuevo Usuario' }}
         </h1>
 
+        {{-- ALERTAS DE ERROR DEL CLIENTE (LARAVEL) --}}
         @if ($errors->any())
             <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
                 <ul class="list-disc pl-5 text-sm">
@@ -37,6 +38,13 @@
                         <li>{{ $error }}</li>
                     @endforeach
                 </ul>
+            </div>
+        @endif
+
+        {{-- ALERTAS DE ERROR DE LA API (RESPONSE) --}}
+        @if(session('error'))
+            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4 font-bold text-center">
+                <i class="fas fa-exclamation-triangle mr-2"></i> ERROR API: {{ session('error') }}
             </div>
         @endif
 

@@ -9,20 +9,32 @@ class ProxyService
 {
     protected $baseUrl;
 
- public function __construct()
+    public function __construct()
     {
         // CAMBIAMOS 8080 por 8000 para pegarle a la API real
         $this->baseUrl = env('PROXY_URL', 'http://127.0.0.1:8000/api');
     }
 
     /**
-     * Obtiene datos de la API. 
-     * Retorna un array vacío si hay error para evitar fallos en la vista.
+     * Novedad Actividad 27: Método central para inyectar el Token (api_token)
+     * en TODAS las peticiones automáticamente.
      */
+    protected function getClient()
+    {
+        $client = Http::timeout(5);
+        
+        // Buscamos la llave con el nombre exacto que exige tu página: api_token
+        if (session()->has('api_token')) {
+            $client->withToken(session('api_token'));
+        }
+
+        return $client;
+    }
+
     public function get($endpoint)
     {
         try {
-            $response = Http::timeout(5)->get("{$this->baseUrl}/{$endpoint}");
+            $response = $this->getClient()->get("{$this->baseUrl}/{$endpoint}");
             
             if ($response->successful()) {
                 return $this->cleanResponse($response) ?? [];
@@ -35,10 +47,21 @@ class ProxyService
         }
     }
 
-    public function post($endpoint, $data)
+    public function post($endpoint, $data, $file = null, $fileField = 'foto')
     {
         try {
-            $response = Http::timeout(5)->post("{$this->baseUrl}/{$endpoint}", $data);
+            $client = $this->getClient();
+
+            if ($file) {
+                $response = $client->attach(
+                    $fileField,
+                    file_get_contents($file->getRealPath()),
+                    $file->getClientOriginalName()
+                )->post("{$this->baseUrl}/{$endpoint}", $data);
+            } else {
+                $response = $client->post("{$this->baseUrl}/{$endpoint}", $data);
+            }
+
             return $this->cleanResponse($response);
         } catch (\Exception $e) {
             Log::error("Error en ProxyService POST [{$endpoint}]: " . $e->getMessage());
@@ -46,10 +69,16 @@ class ProxyService
         }
     }
 
-    public function update($endpoint, $id, $data)
+    public function update($endpoint, $id, $data, $file = null, $fileField = 'foto')
     {
         try {
-            $response = Http::timeout(5)->put("{$this->baseUrl}/{$endpoint}/{$id}", $data);
+            // TRUCO DE LARAVEL: Forzamos un POST pero actúa como PUT.
+            if ($file) {
+                $data['_method'] = 'PUT';
+                return $this->post("{$endpoint}/{$id}", $data, $file, $fileField);
+            }
+
+            $response = $this->getClient()->put("{$this->baseUrl}/{$endpoint}/{$id}", $data);
             return $this->cleanResponse($response);
         } catch (\Exception $e) {
             Log::error("Error en ProxyService PUT [{$endpoint}]: " . $e->getMessage());
@@ -60,7 +89,7 @@ class ProxyService
     public function delete($endpoint, $id)
     {
         try {
-            $response = Http::timeout(5)->delete("{$this->baseUrl}/{$endpoint}/{$id}");
+            $response = $this->getClient()->delete("{$this->baseUrl}/{$endpoint}/{$id}");
             return $this->cleanResponse($response);
         } catch (\Exception $e) {
             Log::error("Error en ProxyService DELETE [{$endpoint}]: " . $e->getMessage());
@@ -68,19 +97,13 @@ class ProxyService
         }
     }
 
-    /**
-     * FUNCIÓN LIMPIADORA:
-     * Elimina cualquier caracter basura (como un '}' colado) antes del JSON real.
-     */
     private function cleanResponse($response)
     {
         $texto = $response->body();
         
-        // Buscamos dónde empieza realmente el JSON
         $inicio = strpos($texto, '{');
         $inicioArreglo = strpos($texto, '[');
 
-        // Determinamos qué empieza primero, si un objeto '{' o un arreglo '['
         $posicionReal = false;
         if ($inicio !== false && $inicioArreglo !== false) {
             $posicionReal = min($inicio, $inicioArreglo);
@@ -91,12 +114,10 @@ class ProxyService
         }
 
         if ($posicionReal !== false) {
-            // Recortamos desde la posición real en adelante
             $jsonLimpio = substr($texto, $posicionReal);
             return json_decode($jsonLimpio, true);
         }
 
-        // Si no detecta nada raro, procesa normal
         return $response->json();
     }
 }

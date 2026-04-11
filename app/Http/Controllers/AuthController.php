@@ -26,7 +26,7 @@ class AuthController extends Controller
         if ($response->successful()) {
             $data = $response->json();
 
-            // Guardamos el token y el usuario en la sesión de Laravel
+            // Guardamos con el nombre 'api_token' para pasar la seguridad de la página
             Session::put('api_token', $data['token']);
             Session::put('usuario', $data['usuario']);
 
@@ -34,14 +34,13 @@ class AuthController extends Controller
             return redirect('/Principal1')->with('success', 'Bienvenido al sistema');
         }
 
-        // Si la API dice "Credenciales incorrectas" o "No autorizado" (401 o 403)
+        // Si la API dice "Credenciales incorrectas" o "No autorizado"
         $errorApi = $response->json('error') ?? 'Error de conexión con la API.';
         return back()->with('error', $errorApi);
     }
 
     public function logout(Request $request)
     {
-        // Opcional: Avisarle a la API que cierre sesión (si tuvieras esa ruta)
         if (Session::has('api_token')) {
             Http::withToken(Session::get('api_token'))->post('http://127.0.0.1:8000/api/logout');
         }
