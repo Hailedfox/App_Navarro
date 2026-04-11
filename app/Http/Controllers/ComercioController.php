@@ -4,8 +4,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Services\ProxyService; 
-use Illuminate\Support\Facades\Storage;
-// Eliminamos el uso de Auth nativo porque tu proyecto usa sesiones manuales
 
 class ComercioController extends Controller
 {
@@ -18,7 +16,6 @@ class ComercioController extends Controller
 
     public function index()
     {
-        // Forzamos la obtención del usuario de la sesión para el Nav
         $usuario = session('usuario');
 
         $res = $this->proxy->get('comercios');
@@ -31,7 +28,6 @@ class ComercioController extends Controller
             $comercios = [];
         }
 
-        // Pasamos el usuario explícitamente a la vista para asegurar el Nav de Master
         return view('Proyecto.Comercios.index', compact('comercios', 'usuario'));
     }
 
@@ -42,19 +38,18 @@ class ComercioController extends Controller
 
     public function store(Request $request)
     {
+        // 1. Quitamos la exigencia del id_usuario aquí
         $request->validate([
             'nombre' => 'required|max:255',
-            'id_usuario' => 'required', 
-            'foto' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'foto' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:5120', // Subimos a 5MB por si acaso
         ]);
 
-        $rutaFoto = null;
-        if ($request->hasFile('foto')) {
-            $rutaFoto = $request->file('foto')->store('fotos_comercios', 'public');
-        }
+        // 2. Sacamos el ID del dueño directamente de la sesión de quien está logueado
+        // Si por algo falla, le ponemos un 1 de emergencia
+        $id_dueño = session('usuario.id') ?? session('usuario.id_usuario') ?? 1;
 
-        $this->proxy->post('comercios', [
-            'id_usuario'       => $request->id_usuario,
+        $datos = [
+            'id_usuario'       => $id_dueño,
             'nombre'           => $request->nombre,
             'descripcion'      => $request->descripcion,
             'direccion'        => $request->direccion,
@@ -62,10 +57,22 @@ class ComercioController extends Controller
             'horario_apertura' => $request->horario_apertura,
             'horario_cierre'   => $request->horario_cierre,
             'activo'           => $request->has('activo') ? 1 : 0,
-            'foto'             => $rutaFoto,
-        ]);
+        ];
 
-        return redirect()->route('comercios.index')->with('success', 'Comercio creado con éxito');
+        // 3. Mandamos la foto usando el ProxyService (igual que en Productos)
+        $response = $this->proxy->post('comercios', $datos, $request->file('foto'));
+
+        // 4. Validaciones anticaídas
+        if (is_null($response)) {
+            return back()->with('error', 'Error de conexión. ¿Está encendido el puerto 8000?')->withInput();
+        }
+
+        if (isset($response['status']) && $response['status'] == true) {
+            return redirect()->route('comercios.index')->with('success', 'Comercio creado con éxito');
+        }
+
+        $errorApi = $response['mensaje'] ?? ($response['message'] ?? 'Error desconocido en la API.');
+        return back()->with('error', $errorApi)->withInput();
     }
 
     public function edit($id)
@@ -80,13 +87,10 @@ class ComercioController extends Controller
     {
         $request->validate([
             'nombre' => 'required|max:255',
-            'foto' => 'nullable|image|max:2048'
+            'foto' => 'nullable|image|max:5120'
         ]);
 
-        $res = $this->proxy->get("comercios/$id");
-        $comercio = $res['data'] ?? $res;
-
-        $data = [
+        $datos = [
             'nombre' => $request->nombre,
             'descripcion' => $request->descripcion,
             'direccion' => $request->direccion,
@@ -96,32 +100,22 @@ class ComercioController extends Controller
             'activo' => $request->has('activo') ? 1 : 0
         ];
 
-        if ($request->hasFile('foto')) {
-            if (isset($comercio['foto'])) {
-                Storage::disk('public')->delete($comercio['foto']);
-            }
-            $data['foto'] = $request->file('foto')->store('fotos_comercios', 'public');
-        }
+        // Usamos el Proxy para actualizar con foto
+        $response = $this->proxy->update('comercios', $id, $datos, $request->file('foto'));
 
-        $this->proxy->update('comercios', $id, $data);
+        if (is_null($response)) {
+            return back()->with('error', 'Error de conexión con la API.')->withInput();
+        }
 
         return redirect()->route('comercios.index')->with('success', 'Comercio actualizado');
     }
 
     public function destroy($id)
     {
-        // MODIFICACIÓN AQUÍ: Validamos contra la sesión del Proxy, no contra Auth::user()
         $usuario = session('usuario');
         
         if (!$usuario || strtolower($usuario['rol'] ?? '') !== 'master') {
             return redirect()->route('comercios.index')->with('error', 'Solo los administradores Master pueden borrar comercios.');
-        }
-
-        $res = $this->proxy->get("comercios/$id");
-        $comercio = $res['data'] ?? $res;
-        
-        if (isset($comercio['foto'])) {
-            Storage::disk('public')->delete($comercio['foto']);
         }
 
         $this->proxy->delete('comercios', $id);

@@ -91,21 +91,27 @@
       </div>
     </div>
 
+    {{-- ALERTA DE ÉXITO AL AGREGAR AL CARRITO --}}
+    @if(session('success'))
+        <div id="alerta-carrito" class="bg-green-500 text-white font-bold p-4 rounded-xl shadow-lg mb-6 flex justify-between items-center transform transition-all duration-500">
+            <span><i class="fas fa-check-circle mr-2"></i> {{ session('success') }}</span>
+            <button onclick="document.getElementById('alerta-carrito').style.display='none'" class="text-white hover:text-green-200">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    @endif
+
     <div class="mb-4 grid gap-6 sm:grid-cols-2 md:mb-8 lg:grid-cols-3 xl:grid-cols-4">
       
-      {{-- No tocamos tu bucle funcional --}}
       @forelse($productos as $producto)
       <div class="product-card rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 flex flex-col justify-between">
         
         <div>
-            {{-- Mantenemos el contenedor image-container para uniformidad --}}
             <div class="image-container">
               <a href="#">
                 @if(isset($producto['foto']) && $producto['foto'])
-                    {{-- Clase product-image para el object-cover --}}
                     <img class="product-image" src="http://127.0.0.1:8000/storage/{{ $producto['foto'] }}" alt="{{ $producto['nombre'] }}" />
                 @else
-                    {{-- Placeholder modificado para que se vea más limpio --}}
                     <div class="flex flex-col items-center justify-center text-gray-400">
                         <svg class="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                         <span class="text-xs mt-1">Sin Imagen</span>
@@ -116,18 +122,15 @@
             
             <div class="pt-5">
               <div class="mb-3 flex items-center justify-between gap-4">
-                {{-- Badge de Stock (Naranja apetito) --}}
                 <span class="rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700"> 
                     Disponible: {{ $producto['cantidad_disponible'] ?? 0 }} 
                 </span>
               </div>
 
-              {{-- Título del producto (Truncado para uniformidad) --}}
               <a href="#" class="text-xl font-bold leading-tight text-gray-950 hover:text-green-700 hover:underline dark:text-white truncate block" title="{{ $producto['nombre'] }}">
                 {{ $producto['nombre'] }}
               </a>
 
-              {{-- Sección de iconos (Mantenida pero estilizada) --}}
               <ul class="mt-3 flex items-center gap-4 border-t border-gray-100 pt-3 dark:border-gray-700">
                 <li class="flex items-center gap-1.5">
                   <svg class="h-4 w-4 text-green-600 dark:text-green-400" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h6l2 4m-8-4v8m0-8V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v9h2m8 0H9m4 0h2m4 0h2v-4m0 0h-5m3.5 5.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm-10 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z" /></svg>
@@ -143,21 +146,29 @@
 
         <div class="mt-5 flex items-center justify-between gap-4 border-t border-gray-100 pt-4 dark:border-gray-700">
           <p class="text-3xl font-extrabold leading-tight text-gray-950 dark:text-white">
-            ${{ $producto['precio_descuento'] ?? $producto['precio_original'] }}
+            ${{ number_format($producto['precio_descuento'] ?? $producto['precio_original'], 2) }}
           </p>
 
-          {{-- Botón (Verde frescura con hover naranja) --}}
-          <button type="button" class="inline-flex items-center rounded-xl bg-green-700 px-6 py-3 text-sm font-bold text-white hover:bg-orange-600 transition-colors shadow-sm">
-            <svg class="-ms-2 me-2 h-5 w-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
-              <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h1.5L8 16m0 0h8m-8 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm8 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm.75-3H7.5M11 7H6.312M17 4v6m-3-3h6" />
-            </svg>
-            Agregar
-          </button>
+          {{-- NUEVO FORMULARIO PARA AGREGAR AL CARRITO --}}
+          <form action="{{ route('carrito.agregar') }}" method="POST" class="m-0">
+              @csrf
+              <input type="hidden" name="id" value="{{ $producto['id_producto'] ?? $producto['id'] }}">
+              <input type="hidden" name="nombre" value="{{ $producto['nombre'] }}">
+              <input type="hidden" name="precio" value="{{ $producto['precio_descuento'] ?? $producto['precio_original'] }}">
+              <input type="hidden" name="foto" value="{{ $producto['foto'] ?? '' }}">
+              <input type="hidden" name="cantidad" value="1">
+              
+              <button type="submit" class="inline-flex items-center rounded-xl bg-green-700 px-6 py-3 text-sm font-bold text-white hover:bg-orange-600 transition-colors shadow-sm cursor-pointer">
+                <svg class="-ms-2 me-2 h-5 w-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+                  <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4h1.5L8 16m0 0h8m-8 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm8 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm.75-3H7.5M11 7H6.312M17 4v6m-3-3h6" />
+                </svg>
+                Agregar
+              </button>
+          </form>
         </div>
 
       </div>
       
-      {{-- Mensaje de lista vacía mantenido y estilizado --}}
       @empty
       <div class="col-span-full py-16 text-center bg-white/10 rounded-2xl border-2 border-dashed border-white/20">
           <svg class="w-16 h-16 mx-auto text-green-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path></svg>

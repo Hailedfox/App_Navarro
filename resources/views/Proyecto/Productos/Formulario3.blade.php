@@ -24,7 +24,6 @@
                 <label class="block mb-2 text-sm font-medium text-gray-900">Comercio Perteneciente *</label>
                 <select name="id_comercio" required class="bg-gray-50 border border-gray-300 rounded-lg w-full p-2.5">
                     <option value="">Seleccione un comercio...</option>
-                    {{-- Ajuste a sintaxis de arreglo para el Proxy --}}
                     @foreach($comercios as $comercio)
                         <option value="{{ $comercio['id_comercio'] }}" {{ old('id_comercio') == $comercio['id_comercio'] ? 'selected' : '' }}>
                             {{ $comercio['nombre'] }}
@@ -56,15 +55,7 @@
 
             <div>
                 <label class="block mb-2 text-sm font-medium text-gray-900">Foto del producto</label>
-                {{-- Ajuste a sintaxis de arreglo para mostrar foto existente si se usa para editar --}}
-                @if(isset($producto) && isset($producto['foto']) && $producto['foto'])
-                    <div class="mb-3">
-                        <img src="{{ asset('storage/' . $producto['foto']) }}" 
-                             class="w-20 h-20 object-cover rounded shadow border">
-                    </div>
-                @endif
-                <input type="file" name="foto" accept="image/*"
-                    class="bg-gray-50 border border-gray-300 rounded-lg w-full p-2.5">
+                <input type="file" name="foto" accept="image/*" class="bg-gray-50 border border-gray-300 rounded-lg w-full p-2.5">
             </div>
 
             <div class="grid grid-cols-2 gap-4">

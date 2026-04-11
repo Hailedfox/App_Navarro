@@ -15,6 +15,10 @@
 
 <body class="bg-gray-50 dark:bg-gray-900">
 
+@php
+    $carritoCount = session('carrito') ? count(session('carrito')) : 0;
+@endphp
+
 <nav class="fixed top-0 z-50 w-full bg-gray-900 border-b border-gray-700 shadow-md">
   <div class="max-w-screen-xl flex flex-wrap items-center justify-between mx-auto p-4">
 
@@ -51,6 +55,15 @@
     </div>
 
     <div class="flex items-center space-x-4">
+      
+      <a href="{{ route('carrito.index') }}" class="relative text-gray-300 hover:text-white transition-transform hover:scale-110 flex items-center">
+        <i class="fas fa-shopping-cart text-xl"></i>
+        @if($carritoCount > 0)
+            <span class="absolute -top-2 -right-2 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-white bg-red-600 rounded-full border-2 border-gray-900">
+                {{ $carritoCount }}
+            </span>
+        @endif
+      </a>
       
       @if(session()->has('usuario'))
       <div class="relative">
@@ -97,6 +110,16 @@
     <div class="hidden w-full md:hidden mt-4 border-t border-gray-700 pt-4" id="mobile-menu">
       <ul class="flex flex-col space-y-2 text-gray-300 pb-4">
         <li><a href="{{ route('inicio') }}" class="block px-4 py-2 hover:bg-gray-800 rounded">Inicio</a></li>
+        
+        <li>
+            <a href="{{ route('carrito.index') }}" class="flex justify-between items-center px-4 py-2 hover:bg-gray-800 rounded">
+                <span><i class="fas fa-shopping-cart w-5"></i> Mi Carrito</span>
+                @if($carritoCount > 0)
+                    <span class="bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">{{ $carritoCount }}</span>
+                @endif
+            </a>
+        </li>
+
         @if(session()->has('usuario'))
         <li><a href="{{ route('comercios.index') }}" class="block px-4 py-2 hover:bg-gray-800 rounded">Comercios</a></li>
         <li><a href="{{ route('usuarios.index') }}" class="block px-4 py-2 hover:bg-gray-800 rounded">Usuarios</a></li>

@@ -3,9 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Services\ProxyService; // Importante para conectar con la API
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
+use App\Services\ProxyService;
 
 class ProductoController extends Controller
 {
@@ -16,17 +14,11 @@ class ProductoController extends Controller
         $this->proxy = $proxy;
     }
 
-   public function index()
+    public function index()
     {
-        // 1. Pedimos los productos al Proxy
         $res = $this->proxy->get('productos');
-        
-        // 2. Extraemos la lista real de productos. 
-        // Si la API manda los datos en 'data', los tomamos. Si no, usamos el array tal cual.
-        // Si todo falla, mandamos un array vacío [].
         $productos = $res['data'] ?? (is_array($res) ? $res : []);
         
-        // 3. Verificación extra: Si por algún motivo 'productos' no es una lista, lo reseteamos
         if (!is_array($productos)) {
             $productos = [];
         }
@@ -34,66 +26,47 @@ class ProductoController extends Controller
         return view('Proyecto.Productos.index', compact('productos'));
     }
 
-   public function create()
+    public function create()
     {
         $res = $this->proxy->get('comercios');
-        // Si la API falla, mandamos array vacío para que el @foreach no truene
         $comercios = $res['data'] ?? (is_array($res) ? $res : []);
         
         return view('Proyecto.Productos.Formulario3', compact('comercios'));
     }
 
     public function store(Request $request)
-{
-    $request->validate([
-        'id_comercio' => 'required',
-        'nombre' => 'required|string|max:150',
-        'precio_original' => 'required|numeric',
-        'precio_descuento' => 'required|numeric',
-        'cantidad_disponible' => 'required|integer',
-        'fecha_caducidad' => 'required|date',
-        'foto' => 'nullable|image|mimes:jpg,jpeg,png|max:2048'
-    ]);
+    {
+        $request->validate([
+            'id_comercio' => 'required',
+            'nombre' => 'required|string|max:150',
+            'precio_original' => 'required|numeric',
+            'precio_descuento' => 'required|numeric',
+            'cantidad_disponible' => 'required|integer',
+            'fecha_caducidad' => 'required|date',
+            'foto' => 'nullable|image|mimes:jpg,jpeg,png|max:2048'
+        ]);
 
-    // Preparamos todos los datos
-    $data = [
-        'id_comercio' => $request->id_comercio,
-        'nombre' => $request->nombre,
-        'descripcion' => $request->descripcion,
-        'precio_original' => $request->precio_original,
-        'precio_descuento' => $request->precio_descuento,
-        'cantidad_disponible' => $request->cantidad_disponible,
-        'fecha_caducidad' => $request->fecha_caducidad,
-        'hora_recogida_inicio' => $request->hora_recogida_inicio,
-        'hora_recogida_fin' => $request->hora_recogida_fin,
-        'activo' => $request->has('activo') ? 1 : 0,
-    ];
+        $data = $request->except(['_token', 'foto']);
+        $data['activo'] = $request->has('activo') ? 1 : 0;
 
-    $http = \Illuminate\Support\Facades\Http::withToken(session('api_token'))->asMultipart();
+        $response = $this->proxy->post('productos', $data, $request->file('foto'));
 
-    if ($request->hasFile('foto')) {
-        $foto = $request->file('foto');
-        $http = $http->attach('foto', file_get_contents($foto->getPathname()), $foto->getClientOriginalName());
+        if (isset($response['status']) && $response['status'] == true) {
+            return redirect()->route('productos.index')->with('success', 'Producto guardado correctamente');
+        }
+
+        $errorApi = $response['mensaje'] ?? 'Error de conexión con la API.';
+        return back()->with('error', $errorApi)->withInput();
     }
 
-    $response = $http->post('http://127.0.0.1:8000/api/productos', $data);
-
-    if ($response->successful()) {
-        return redirect()->route('productos.index')->with('success', 'Producto guardado correctamente');
-    }
-
-    return back()->with('error', 'Error en la API: ' . $response->body())->withInput();
-}
     public function edit($id)
     {
         $resProducto = $this->proxy->get("productos/{$id}");
         $resComercios = $this->proxy->get('comercios');
 
-        // Extraemos los datos de la caja 'data' si existe, si no, el array directo
         $productoData = $resProducto['data'] ?? $resProducto;
         $comercios = $resComercios['data'] ?? (is_array($resComercios) ? $resComercios : []);
 
-        // CONVERTIMOS A OBJETO para que funcione la flechita -> en la vista
         $producto = (object) $productoData;
 
         return view('Proyecto.Productos.edit', compact('producto', 'comercios'));
@@ -101,20 +74,21 @@ class ProductoController extends Controller
 
     public function update(Request $request, $id)
     {
-        $data = $request->all();
+        $data = $request->except(['_token', '_method', 'foto']);
         $data['activo'] = $request->has('activo') ? 1 : 0;
 
-        if ($request->hasFile('foto')) {
-            $data['foto'] = $request->file('foto')->store('productos', 'public');
-        }
+        // ¡REPARADO! Mandamos todo al ProxyService para que la API maneje la foto
+        $response = $this->proxy->update('productos', $id, $data, $request->file('foto'));
 
-        $this->proxy->update('productos', $id, $data);
+        if (is_null($response)) {
+            return back()->with('error', 'Error de conexión con la API.')->withInput();
+        }
 
         return redirect()->route('productos.index')->with('success', 'Producto actualizado correctamente');
     }
-public function destroy($id)
+
+    public function destroy($id)
     {
-        // Revisamos tu control de permisos Master usando la sesión de la API
         if (!session()->has('usuario') || session('usuario')['rol'] !== 'master') {
             return redirect()->route('productos.index')->with('error', 'No tienes permisos.');
         }
