@@ -36,6 +36,7 @@ class ProductoController extends Controller
 
     public function store(Request $request)
     {
+                // Validación de datos
         $request->validate([
             'id_comercio' => 'required',
             'nombre' => 'required|string|max:150',
@@ -43,7 +44,7 @@ class ProductoController extends Controller
             'precio_descuento' => 'required|numeric',
             'cantidad_disponible' => 'required|integer',
             'fecha_caducidad' => 'required|date',
-            'foto' => 'nullable|image|mimes:jpg,jpeg,png|max:2048'
+            'foto' => 'nullable|image|mimes:jpg,jpeg,png|max:5120' // 5MB
         ]);
 
         $data = $request->except(['_token', 'foto']);
@@ -61,6 +62,7 @@ class ProductoController extends Controller
 
     public function edit($id)
     {
+            // Obtener producto y comercios para el formulario
         $resProducto = $this->proxy->get("productos/{$id}");
         $resComercios = $this->proxy->get('comercios');
 
@@ -74,6 +76,7 @@ class ProductoController extends Controller
 
     public function update(Request $request, $id)
     {
+        // Validación de datos
         $data = $request->except(['_token', '_method', 'foto']);
         $data['activo'] = $request->has('activo') ? 1 : 0;
 
@@ -89,6 +92,7 @@ class ProductoController extends Controller
 
     public function destroy($id)
     {
+        // Verificar permisos de usuario
         if (!session()->has('usuario') || session('usuario')['rol'] !== 'master') {
             return redirect()->route('productos.index')->with('error', 'No tienes permisos.');
         }
